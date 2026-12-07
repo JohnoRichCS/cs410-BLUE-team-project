@@ -208,7 +208,7 @@ def test_detail_page_shows_claim_verdict_and_evidence(
     )
 
     assert (
-        b"Uncertain"
+        b"Unable to verify"
         in response.data
     )
 
