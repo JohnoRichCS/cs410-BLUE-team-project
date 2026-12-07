@@ -1,0 +1,107 @@
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+
+    <h3 class="text-lg font-bold text-slate-800 mb-2">
+        Your Next Steps
+    </h3>
+
+    <p class="text-sm text-slate-500 mb-4">
+        Use this checklist to decide what to verify next.
+        These suggestions are not a substitute for official guidance.
+    </p>
+
+    <ul
+        id="action-checklist"
+        data-submission-id="{{ submission.id }}"
+        class="space-y-3"
+    >
+        {% for item in submission.action_plan_items %}
+
+        <li>
+            <label class="flex items-start gap-3 text-slate-700">
+
+                <input
+                    type="checkbox"
+                    class="action-checkbox mt-1"
+                    data-step-key="{{ item.step_key }}"
+                    {% if item.completed %}checked{% endif %}
+                >
+
+                <span>{{ item.description }}</span>
+
+            </label>
+        </li>
+
+        {% endfor %}
+    </ul>
+
+    {% if submission.action_plan_items %}
+
+    <p id="action-progress" class="text-sm text-slate-500 mt-4">
+        0 steps completed
+    </p>
+
+    <button
+        id="save-action-plan"
+        type="button"
+        class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+    >
+        Save Checklist
+    </button>
+
+    <p
+        id="action-save-status"
+        role="status"
+        class="text-sm mt-2"
+    ></p>
+
+    {% else %}
+
+    <p class="text-sm text-slate-500 mt-4">
+        This verification was created before database-backed
+        Action Plans were introduced.
+    </p>
+
+    {% endif %}
+
+</div>
+
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+
+    <h3 class="text-md font-bold text-slate-800 mb-2">
+        Was this analysis accurate?
+    </h3>
+
+    <p class="text-sm text-slate-500 mb-4">
+        Your feedback is saved with this verification.
+        It does not automatically retrain our AI model.
+    </p>
+
+    <div class="flex gap-3">
+
+        <button
+            id="feedback-yes"
+            type="button"
+            class="px-4 py-2 border border-slate-300 rounded-lg hover:bg-green-50"
+        >
+            Yes
+        </button>
+
+        <button
+            id="feedback-no"
+            type="button"
+            class="px-4 py-2 border border-slate-300 rounded-lg hover:bg-red-50"
+        >
+            No
+        </button>
+
+    </div>
+
+    <p
+        id="feedback-status"
+        role="status"
+        class="text-sm mt-3"
+    ></p>
+
+</div>

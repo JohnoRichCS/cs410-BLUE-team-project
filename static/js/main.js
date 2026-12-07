@@ -1,138 +1,252 @@
-document.addEventListener('DOMContentLoaded', () => {
-    const mobileMenuButton = document.getElementById('mobile-menu-button');
-    const mobileMenu = document.getElementById('mobile-menu');
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const mobileMenuButton = document.getElementById("mobile-menu-button");
+    const mobileMenu = document.getElementById("mobile-menu");
 
     if (mobileMenuButton && mobileMenu) {
-        mobileMenuButton.addEventListener('click', () => {
-            mobileMenu.classList.toggle('hidden');
+        mobileMenuButton.addEventListener("click", () => {
+            mobileMenu.classList.toggle("hidden");
         });
     }
-});
-// FAÍCT Action Plan Checklist
-document.addEventListener('DOMContentLoaded', () => {
-    const checklist = document.getElementById('action-checklist');
-    const saveButton = document.getElementById('save-action-plan');
-    const progress = document.getElementById('action-progress');
-    const saveStatus = document.getElementById('action-save-status');
 
-    // Only run on pages containing the checklist.
-    if (!checklist || !saveButton || !progress || !saveStatus) {
+    const checklist = document.getElementById("action-checklist");
+
+    if (!checklist) {
         return;
     }
 
+    const submissionId = checklist.dataset.submissionId;
+
+    if (!/^\d+$/.test(submissionId || "")) {
+        return;
+    }
+
+    const actionUrl =
+        `/api/submissions/${submissionId}/action-plan`;
+
+    const feedbackUrl =
+        `/api/submissions/${submissionId}/feedback`;
+
+    const saveButton = document.getElementById("save-action-plan");
+    const progress = document.getElementById("action-progress");
+    const saveStatus = document.getElementById("action-save-status");
+
+    const yesButton = document.getElementById("feedback-yes");
+    const noButton = document.getElementById("feedback-no");
+    const feedbackStatus = document.getElementById("feedback-status");
+
     const checkboxes = Array.from(
-        checklist.querySelectorAll('.action-checkbox')
+        checklist.querySelectorAll(
+            ".action-checkbox[data-step-key]"
+        )
     );
-
-    // Create a separate saved checklist for each claim.
-    const claim = document.querySelector(
-        '.bg-slate-100.italic'
-    )?.textContent.trim() || '';
-
-    const storageKey = 'faict-action-plan-' + claim;
 
     function updateProgress() {
         const completed = checkboxes.filter(
             checkbox => checkbox.checked
         ).length;
 
-        progress.textContent =
-            `${completed} of ${checkboxes.length} steps completed`;
-    }
-
-    // Restore the student's previously saved progress.
-    try {
-        const saved = JSON.parse(
-            localStorage.getItem(storageKey) || '[]'
-        );
-
-        if (Array.isArray(saved)) {
-            checkboxes.forEach((checkbox, index) => {
-                checkbox.checked = saved[index] === true;
-            });
+        if (progress) {
+            progress.textContent =
+                `${completed} of ${checkboxes.length} steps completed`;
         }
-    } catch (error) {
-        console.warn('Unable to load saved checklist.');
     }
 
-    updateProgress();
+    async function apiRequest(url, method = "GET", payload = null) {
+        const options = {
+            method: method,
+            cache: "no-store"
+        };
 
-    // Update the progress whenever a checkbox changes.
-    checkboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', () => {
+        if (payload !== null) {
+            options.headers = {
+                "Content-Type": "application/json"
+            };
+
+            options.body = JSON.stringify(payload);
+        }
+
+        const response = await fetch(url, options);
+
+        let data;
+
+        try {
+            data = await response.json();
+        } catch (error) {
+            throw new Error("The server returned an invalid response.");
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "The database request failed."
+            );
+        }
+
+        return data;
+    }
+
+    async function loadSavedData() {
+        if (saveButton) {
+            saveButton.disabled = true;
+        }
+
+        try {
+            const [actionData, feedbackData] = await Promise.all([
+                apiRequest(actionUrl),
+                apiRequest(feedbackUrl)
+            ]);
+
+            const savedSteps = new Map(
+                actionData.steps.map(item => [
+                    item.key,
+                    item.completed
+                ])
+            );
+
+            checkboxes.forEach(checkbox => {
+                const stepKey = checkbox.dataset.stepKey;
+
+                checkbox.checked =
+                    savedSteps.get(stepKey) === true;
+            });
+
             updateProgress();
-            saveStatus.textContent = 'Unsaved changes';
+
+            if (feedbackStatus) {
+                if (feedbackData.response === "yes") {
+                    feedbackStatus.textContent =
+                        "Saved feedback: Yes";
+
+                } else if (feedbackData.response === "no") {
+                    feedbackStatus.textContent =
+                        "Saved feedback: No";
+
+                } else {
+                    feedbackStatus.textContent = "";
+                }
+            }
+
+        } catch (error) {
+            if (saveStatus) {
+                saveStatus.textContent =
+                    `Unable to load saved data: ${error.message}`;
+            }
+
+            if (feedbackStatus) {
+                feedbackStatus.textContent =
+                    "Saved feedback could not be loaded.";
+            }
+
+        } finally {
+            if (saveButton) {
+                saveButton.disabled = false;
+            }
+        }
+    }
+
+    checkboxes.forEach(checkbox => {
+        checkbox.addEventListener("change", () => {
+            updateProgress();
+
+            if (saveStatus) {
+                saveStatus.textContent = "Unsaved changes";
+            }
         });
     });
 
-    // Save progress when the student clicks the button.
-    saveButton.addEventListener('click', () => {
-        const checkedSteps = checkboxes.map(
-            checkbox => checkbox.checked
-        );
+    if (saveButton) {
+        saveButton.addEventListener("click", async () => {
+
+            const completedKeys = checkboxes
+                .filter(checkbox => checkbox.checked)
+                .map(checkbox => checkbox.dataset.stepKey);
+
+            saveButton.disabled = true;
+
+            if (saveStatus) {
+                saveStatus.textContent = "Saving checklist...";
+            }
+
+            try {
+                await apiRequest(actionUrl, "POST", {
+                    completed_keys: completedKeys
+                });
+
+                if (saveStatus) {
+                    saveStatus.textContent =
+                        "Checklist saved successfully to the database!";
+                }
+
+            } catch (error) {
+                if (saveStatus) {
+                    saveStatus.textContent =
+                        `Unable to save checklist: ${error.message}`;
+                }
+
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+    }
+
+    async function saveFeedback(choice) {
+
+        if (feedbackStatus) {
+            feedbackStatus.textContent = "Saving feedback...";
+        }
+
+        if (yesButton) {
+            yesButton.disabled = true;
+        }
+
+        if (noButton) {
+            noButton.disabled = true;
+        }
 
         try {
-            localStorage.setItem(
-                storageKey,
-                JSON.stringify(checkedSteps)
-            );
+            await apiRequest(feedbackUrl, "POST", {
+                response: choice
+            });
 
-            saveStatus.textContent = 'Checklist saved successfully!';
+            const displayChoice =
+                choice === "yes" ? "Yes" : "No";
+
+            if (feedbackStatus) {
+                feedbackStatus.textContent =
+                    `Your ${displayChoice} feedback was saved to the database.`;
+            }
+
         } catch (error) {
-            saveStatus.textContent =
-                'Unable to save checklist in this browser.';
-        }
-    });
-});
-// FAÍCT Student Feedback
-document.addEventListener('DOMContentLoaded', () => {
-    const yesButton = document.getElementById('feedback-yes');
-    const noButton = document.getElementById('feedback-no');
-    const feedbackStatus = document.getElementById('feedback-status');
+            if (feedbackStatus) {
+                feedbackStatus.textContent =
+                    `Unable to save feedback: ${error.message}`;
+            }
 
-    // Only run on pages containing the feedback buttons.
-    if (!yesButton || !noButton || !feedbackStatus) {
-        return;
-    }
+        } finally {
+            if (yesButton) {
+                yesButton.disabled = false;
+            }
 
-    // Keep feedback separate for each claim.
-    const claim = document.querySelector(
-        '.bg-slate-100.italic'
-    )?.textContent.trim() || '';
-
-    const feedbackKey = 'faict-feedback-' + claim;
-
-    function showFeedback(choice) {
-        feedbackStatus.textContent =
-            `Thank you! Your "${choice}" feedback was saved in this browser.`;
-    }
-
-    function saveFeedback(choice) {
-        try {
-            localStorage.setItem(feedbackKey, choice);
-            showFeedback(choice);
-        } catch (error) {
-            feedbackStatus.textContent =
-                'Unable to save feedback in this browser.';
+            if (noButton) {
+                noButton.disabled = false;
+            }
         }
     }
 
-    // Restore previously saved feedback.
-    try {
-        const savedFeedback = localStorage.getItem(feedbackKey);
-
-        if (savedFeedback === 'Yes' || savedFeedback === 'No') {
-            showFeedback(savedFeedback);
-        }
-    } catch (error) {
-        console.warn('Unable to load saved feedback.');
+    if (yesButton) {
+        yesButton.addEventListener("click", () => {
+            saveFeedback("yes");
+        });
     }
 
-    yesButton.addEventListener('click', () => {
-        saveFeedback('Yes');
-    });
+    if (noButton) {
+        noButton.addEventListener("click", () => {
+            saveFeedback("no");
+        });
+    }
 
-    noButton.addEventListener('click', () => {
-        saveFeedback('No');
-    });
+    updateProgress();
+    loadSavedData();
+
 });

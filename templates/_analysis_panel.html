@@ -1,0 +1,413 @@
+
+{% if submission.analysis_assessment %}
+
+{% set assessment = submission.analysis_assessment %}
+{% set details = assessment.details_json or {} %}
+{% set level = assessment.confidence_level %}
+
+{% if level == 'High' %}
+    {% set strength_style = 'bg-green-50 border-green-300 text-green-800' %}
+{% elif level == 'Moderate' %}
+    {% set strength_style = 'bg-amber-50 border-amber-300 text-amber-800' %}
+{% else %}
+    {% set strength_style = 'bg-red-50 border-red-300 text-red-800' %}
+{% endif %}
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-6">
+
+    <details>
+
+        <summary class="cursor-pointer font-bold text-slate-800">
+            How FAICT Checked Your Claim
+
+            <span class="font-normal text-sm text-blue-600">
+                (View this analysis)
+            </span>
+        </summary>
+
+        <div class="mt-5 space-y-5 text-sm text-slate-700">
+
+            <div class="border rounded-lg p-4 {{ strength_style }}">
+                <p class="font-bold mb-1">
+                    {{ level }} Evidence Strength
+                </p>
+
+                <p>{{ assessment.confidence_reason }}</p>
+            </div>
+
+            <section>
+
+                <h3 class="font-semibold text-slate-800 mb-1">
+                    1. What We Understood
+                </h3>
+
+                <p>
+                    {{ details.get('claim_meaning') or submission.claim }}
+                </p>
+
+                {% if details.get('qualifiers') %}
+
+                <p class="text-slate-500 mt-2">
+                    Important wording:
+                    {{ details.qualifiers | join(', ') }}
+                </p>
+
+                {% endif %}
+
+            </section>
+
+            <section>
+
+                <h3 class="font-semibold text-slate-800 mb-1">
+                    2. What the Sources Say
+                </h3>
+
+                <p class="text-slate-600 mb-3">
+                    We compared your claim with
+                    {{ details.get('source_count', 0) }}
+                    selected sources.
+
+                    The numbers below match the numbered sources
+                    in the evidence list.
+
+                    A source discussing the same topic does not
+                    necessarily prove the claim.
+                </p>
+
+                {% if details.get('findings') %}
+
+                <div class="space-y-3">
+
+                    {% for finding in details.findings %}
+
+                    {% set stance = finding.get('stance') %}
+                    {% set directness = finding.get('directness') %}
+
+                    <div class="border border-slate-200 rounded-lg p-4">
+
+                        {% set number = finding.source_id|string %}
+
+                        {% if number.startswith('E') %}
+                            {% set number = number[1:] %}
+                        {% endif %}
+
+                        <p class="font-bold text-slate-800">
+                            Source {{ number }}
+                        </p>
+
+                        {% if stance == 'supports' and directness == 'direct' %}
+
+                        <p class="font-semibold text-green-700 mt-1">
+                            Supports the Claim
+                        </p>
+
+                        {% elif stance == 'contradicts' and directness == 'direct' %}
+
+                        <p class="font-semibold text-red-700 mt-1">
+                            Evidence Against the Claim
+                        </p>
+
+                        {% elif stance == 'irrelevant' %}
+
+                        <p class="font-semibold text-slate-500 mt-1">
+                            Does Not Answer This Question
+                        </p>
+
+                        {% else %}
+
+                        <p class="font-semibold text-amber-700 mt-1">
+                            Related, but Not a Complete Answer
+                        </p>
+
+                        {% endif %}
+
+                        {% if finding.get('source_url') %}
+
+                        <a
+                            href="{{ finding.source_url }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-blue-600 hover:underline block mt-2"
+                        >
+                            {{ finding.get('source_title') or 'View original source' }}
+                        </a>
+
+                        {% else %}
+
+                        <p class="mt-2">
+                            {{ finding.get('source_title') or 'Retrieved source' }}
+                        </p>
+
+                        {% endif %}
+
+                        <p class="text-slate-600 mt-2">
+                            {{ finding.get('explanation')|replace('E1', 'Source 1')|replace('E2', 'Source 2')|replace('E3', 'Source 3')|replace('E4', 'Source 4')|replace('E5', 'Source 5') }}
+                        </p>
+
+                    </div>
+
+                    {% endfor %}
+
+                </div>
+
+                {% else %}
+
+                <p class="text-slate-500">
+                    A source-by-source comparison was not available.
+                </p>
+
+                {% endif %}
+
+            </section>
+
+            <section>
+
+                <h3 class="font-semibold text-slate-800 mb-1">
+                    3. What We Still Need to Know
+                </h3>
+
+                {% if details.get('missing_context') or details.get('limitations') %}
+
+                <ul class="list-disc pl-5 space-y-1">
+
+                    {% for item in details.get('missing_context', []) %}
+                    <li>{{ item }}</li>
+                    {% endfor %}
+
+                    {% for item in details.get('limitations', []) %}
+                    <li>{{ item }}</li>
+                    {% endfor %}
+
+                </ul>
+
+                {% else %}
+
+                <p>
+                    No additional gaps were identified in this assessment.
+                </p>
+
+                {% endif %}
+
+            </section>
+
+            <section class="bg-blue-50 border border-blue-100 rounded-lg p-4">
+
+                <h3 class="font-semibold text-slate-800 mb-1">
+                    4. What to Do Next
+                </h3>
+
+                <p>
+                    Open the sources below to read the original material.
+
+                    Use the Action Plan to check any missing details.
+
+                    For financial aid or other personal decisions,
+                    confirm the relevant rules with the responsible
+                    institution.
+                </p>
+
+            </section>
+
+        </div>
+
+    </details>
+
+</div>
+
+{% endif %}
+
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-6">
+
+    <details>
+
+        <summary class="cursor-pointer font-semibold text-blue-700">
+            How Does FAICT Generate a Verdict and Confidence Level?
+        </summary>
+
+        <div class="mt-4 text-sm text-slate-700 space-y-4 leading-relaxed">
+
+            <div>
+
+                <p class="font-semibold text-slate-800">
+                    1. Search for Possible Evidence
+                </p>
+
+                <p>
+                    FAICT starts by searching Google's Fact Check
+                    Tools service for existing published fact-checks.
+
+                    If none are returned, it uses Brave Search to
+                    look for related web pages.
+
+                    An error reaching a search service is treated
+                    differently from a successful search that
+                    simply returns no relevant results.
+                </p>
+
+            </div>
+
+            <div>
+
+                <p class="font-semibold text-slate-800">
+                    2. Filter and Choose Sources
+                </p>
+
+                <p>
+                    FAICT checks web results against approved
+                    publishers and certain government, educational,
+                    and military domains.
+
+                    Duplicate links are removed.
+
+                    The application compares important words in
+                    your claim with source titles and excerpts,
+                    prioritizes more relevant results, and
+                    selects up to five sources.
+                </p>
+
+                <p class="mt-2">
+                    For financial-aid questions, ODU and Federal
+                    Student Aid sources receive priority if they
+                    appear in the search results.
+
+                    An approved domain or closely related topic
+                    does not guarantee that a source proves
+                    the claim.
+                </p>
+
+            </div>
+
+            <div>
+
+                <p class="font-semibold text-slate-800">
+                    3. Compare the Exact Claim With Each Source
+                </p>
+
+                <p>
+                    The AI considers words and details that change
+                    the meaning of a statement, including
+                    "one" versus "all," "may" versus "will,"
+                    dates, institutions, and conditions.
+                </p>
+
+                <p class="mt-2">
+                    It checks each selected source excerpt to
+                    determine whether that information supports,
+                    contradicts, partially addresses, or does not
+                    address the claim.
+
+                    Each source is numbered so users can match
+                    the explanation to the original link.
+                </p>
+
+            </div>
+
+            <div>
+
+                <p class="font-semibold text-slate-800">
+                    4. Check the AI's Assessment
+                </p>
+
+                <p>
+                    FAICT's Python backend checks that every source
+                    referenced by the AI was actually retrieved.
+
+                    It checks that each selected source was
+                    evaluated once and that a Supported or
+                    Contradicted verdict has a matching direct
+                    evidence finding.
+                </p>
+
+                <p class="mt-2">
+                    The backend also applies specific safeguards.
+
+                    For example, a rule about withdrawing from
+                    all classes is not accepted as direct proof
+                    of what happens when withdrawing from one
+                    class.
+
+                    If the available evidence cannot establish
+                    a reliable conclusion, FAICT displays
+                    <strong>Unable to verify</strong>.
+                </p>
+
+                <p class="mt-2 text-slate-600">
+                    These checks improve consistency and catch
+                    certain unsupported conclusions.
+
+                    They do not independently prove that every
+                    AI interpretation of a source is correct.
+                </p>
+
+            </div>
+
+            <div>
+
+                <p class="font-semibold text-slate-800">
+                    5. Determine Evidence Strength
+                </p>
+
+                <p>
+                    <strong class="text-green-700">High (green):</strong>
+
+                    Direct evidence from multiple source sites,
+                    verified full text, an appropriate official
+                    source, and no major unresolved limitations.
+                </p>
+
+                <p class="mt-2">
+                    <strong class="text-amber-700">Moderate (yellow):</strong>
+
+                    Direct evidence addresses the claim,
+                    but verification limitations or missing
+                    information prevent a stronger assessment.
+                </p>
+
+                <p class="mt-2">
+                    <strong class="text-red-700">Low (red):</strong>
+
+                    The evidence cannot establish a reliable
+                    conclusion, or the analysis could not
+                    be completed.
+                </p>
+
+            </div>
+
+            <div class="border-t border-slate-200 pt-3 space-y-2">
+
+                <p>
+                    <strong>Verdict and confidence mean different things.</strong>
+
+                    The verdict describes whether the available
+                    evidence supports, contradicts, or cannot
+                    verify the claim.
+
+                    Evidence strength describes how well the
+                    available information supports that assessment.
+
+                    It is not a percentage probability that
+                    the original claim is true.
+                </p>
+
+                <p>
+                    <strong>Current limitations:</strong>
+
+                    FAICT usually analyzes search excerpts rather
+                    than complete documents, so High evidence
+                    strength will generally not be available yet.
+
+                    AI can misinterpret information, and rules
+                    may vary between institutions.
+
+                    Feedback flags an analysis for review; it
+                    does not automatically retrain the AI.
+                </p>
+
+            </div>
+
+        </div>
+
+    </details>
+
+</div>
