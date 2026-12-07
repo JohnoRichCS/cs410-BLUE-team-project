@@ -5,23 +5,20 @@
 
 {% block content %}
 
-{% set display_verdict = result.verdict %}
+{% set verdict = result.verdict %}
 
-{% if result.verdict == "Unsupported" %}
-    {% set display_verdict = "Contradicted" %}
-{% elif result.verdict == "Uncertain" %}
-    {% set display_verdict = "Unable to verify" %}
+{% if verdict == 'Unsupported' %}
+    {% set verdict = 'Contradicted' %}
+{% elif verdict == 'Uncertain' %}
+    {% set verdict = 'Unable to verify' %}
 {% endif %}
 
-{% if display_verdict == "Supported" %}
-    {% set verdict_class = "bg-green-100 text-green-800 border-green-200" %}
-    {% set verdict_container_class = "bg-green-50 border-green-100" %}
-{% elif display_verdict == "Contradicted" %}
-    {% set verdict_class = "bg-red-100 text-red-800 border-red-200" %}
-    {% set verdict_container_class = "bg-red-50 border-red-100" %}
+{% if verdict == 'Supported' %}
+    {% set verdict_style = 'bg-green-100 text-green-800 border-green-300' %}
+{% elif verdict == 'Contradicted' %}
+    {% set verdict_style = 'bg-red-100 text-red-800 border-red-300' %}
 {% else %}
-    {% set verdict_class = "bg-orange-100 text-orange-800 border-orange-200" %}
-    {% set verdict_container_class = "bg-orange-50 border-orange-100" %}
+    {% set verdict_style = 'bg-slate-100 text-slate-700 border-slate-300' %}
 {% endif %}
 
 <div class="mb-6">
@@ -44,17 +41,17 @@
 
     <div class="flex flex-wrap items-center gap-3 mb-4">
 
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-700">
+        <span class="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-700">
             Category: {{ classification.category }}
         </span>
 
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-slate-100 text-slate-700">
+        <span class="px-3 py-1 rounded-full text-sm bg-slate-100 text-slate-700">
             Claim Type: {{ classification.claim_type }}
         </span>
 
         {% if classification.is_conditional %}
 
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-amber-100 text-amber-700">
+        <span class="px-3 py-1 rounded-full text-sm bg-amber-100 text-amber-700">
             Conditional Claim
         </span>
 
@@ -62,48 +59,40 @@
 
     </div>
 
-    <div class="mb-4">
+    <h4 class="text-sm font-bold text-slate-500 uppercase mb-2">
+        Detected Conditions
+    </h4>
 
-        <h4 class="text-sm font-bold text-slate-500 uppercase mb-2">
-            Detected Conditions
-        </h4>
+    {% if classification.conditions %}
 
-        {% if classification.conditions %}
+    <ul class="list-disc list-inside text-sm text-slate-700 space-y-1 mb-4">
 
-        <ul class="list-disc list-inside text-sm text-slate-700 space-y-1">
+        {% for condition in classification.conditions %}
+        <li>{{ condition }}</li>
+        {% endfor %}
 
-            {% for condition in classification.conditions %}
+    </ul>
 
-            <li>{{ condition }}</li>
+    {% else %}
 
-            {% endfor %}
+    <p class="text-sm text-slate-500 mb-4">
+        No conditions detected.
+    </p>
 
-        </ul>
-
-        {% else %}
-
-        <p class="text-sm text-slate-500">
-            No conditions detected.
-        </p>
-
-        {% endif %}
-
-    </div>
+    {% endif %}
 
     {% if classification.missing_context %}
 
-    <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-4">
 
         <h4 class="text-sm font-bold text-slate-600 mb-2">
             Additional Context to Verify
         </h4>
 
-        <ul class="list-disc list-inside text-sm text-slate-600 space-y-1">
+        <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1">
 
             {% for item in classification.missing_context %}
-
             <li>{{ item }}</li>
-
             {% endfor %}
 
         </ul>
@@ -114,184 +103,161 @@
 
 </div>
 
-<div class="space-y-6">
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6">
 
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="bg-slate-50 border-b border-slate-200 p-6 flex flex-col sm:flex-row gap-4 sm:items-center justify-between">
 
-        <div class="{{ verdict_container_class }} border-b p-6 flex items-start sm:items-center justify-between flex-col sm:flex-row">
+        <div class="flex-1">
 
-            <div>
+            <span class="inline-flex px-3 py-1 rounded-full text-sm font-bold uppercase border {{ verdict_style }} mb-2">
+                Credibility Verdict: {{ verdict }}
+            </span>
 
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold mb-2 uppercase border {{ verdict_class }}">
-                    Credibility Verdict: {{ display_verdict }}
-                </span>
-
-                <h2 class="text-xl font-bold text-slate-800">
-                    {{ result.summary }}
-                </h2>
-
-            </div>
-
-            <div class="mt-4 sm:mt-0 w-full sm:w-auto text-center bg-white p-3 rounded-lg shadow-sm border border-slate-100">
-
-                <div class="text-3xl font-extrabold text-blue-600">
-                    {{ result.confidence }}%
-                </div>
-
-                <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    Confidence Score
-                </div>
-
-            </div>
+            <h2 class="text-xl font-bold text-slate-800">
+                {{ result.summary }}
+            </h2>
 
         </div>
 
-        <div class="p-6">
+        {% if submission.analysis_assessment %}
 
-            <h3 class="text-sm font-bold text-slate-500 uppercase mb-2">
-                Verdict Explanation
-            </h3>
+            {% set level = submission.analysis_assessment.confidence_level %}
 
-            <p class="text-slate-700 leading-relaxed mb-4">
-                {{ result.explanation }}
-            </p>
-
-            {% if display_verdict in ["Supported", "Contradicted"] and sources %}
-
-            <p class="text-sm text-slate-600 mb-4">
-                First retrieved source:
-
-                <a
-                    href="{{ sources[0].url }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-blue-600 font-semibold hover:underline"
-                >
-                    {{ sources[0].title }}
-                </a>
-
-            </p>
-
+            {% if level == 'High' %}
+                {% set strength_style = 'bg-green-50 text-green-800 border-green-300' %}
+            {% elif level == 'Moderate' %}
+                {% set strength_style = 'bg-amber-50 text-amber-800 border-amber-300' %}
+            {% else %}
+                {% set strength_style = 'bg-red-50 text-red-800 border-red-300' %}
             {% endif %}
 
-            <p class="text-xs text-slate-500 mt-4">
-                FAÍCT provides an AI-assisted assessment based on available evidence.
-                Review the original sources before making important decisions.
-            </p>
+            <div class="rounded-lg border-2 p-3 text-center shrink-0 {{ strength_style }}">
 
-        </div>
-
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-
-        <h3 class="text-lg font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
-            Supporting Evidence &amp; Trusted Sources
-        </h3>
-
-        {% if sources %}
-
-        <ul class="space-y-4">
-
-            {% for source in sources %}
-
-            <li class="flex items-start">
-
-                <svg
-                    class="w-5 h-5 text-green-500 mt-0.5 mr-3 flex-shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                    ></path>
-                </svg>
-
-                <div>
-
-                    <a
-                        href="{{ source.url }}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-blue-600 font-semibold hover:underline"
-                    >
-                        {{ source.title }}
-                    </a>
-
-                    {% if source.publisher %}
-
-                    <p class="text-sm text-slate-500 mt-1">
-                        {{ source.publisher }}
-                    </p>
-
-                    {% endif %}
-
-                    {% if source.snippet %}
-
-                    <p class="text-sm text-slate-500 mt-1">
-                        {{ source.snippet }}
-                    </p>
-
-                    {% endif %}
-
-                    {% if source.relevance_score is defined and source.relevance_score is not none %}
-
-                    <p class="text-xs text-slate-400 mt-1">
-                        Relevance: {{ "%.2f"|format(source.relevance_score) }}
-                    </p>
-
-                    {% endif %}
-
+                <div class="text-2xl font-extrabold">
+                    {{ level }}
                 </div>
 
-            </li>
+                <div class="text-xs font-bold uppercase">
+                    Evidence Strength
+                </div>
 
-            {% endfor %}
-
-        </ul>
+            </div>
 
         {% else %}
 
-        <p class="text-sm text-slate-500">
-            No relevant evidence sources were retained for this claim.
-        </p>
+            <div class="bg-white rounded-lg border border-slate-200 p-3 text-center shrink-0">
+
+                <div class="text-2xl font-extrabold text-blue-600">
+                    {{ result.confidence }}%
+                </div>
+
+                <div class="text-xs text-slate-500">
+                    Legacy Model Confidence
+                </div>
+
+            </div>
 
         {% endif %}
 
     </div>
 
-    {% include "_action_plan_panel.html" %}
+    <div class="p-6">
 
-    <div class="text-center pt-4">
+        <h3 class="text-sm font-bold text-slate-500 uppercase mb-2">
+            Verdict Explanation
+        </h3>
 
-        <a
-            href="{{ url_for('main.home') }}"
-            class="text-blue-600 font-semibold hover:underline flex items-center justify-center"
-        >
+        <p class="text-slate-700 leading-relaxed">
+            {{ result.explanation|replace('E1', 'Source 1')|replace('E2', 'Source 2')|replace('E3', 'Source 3')|replace('E4', 'Source 4')|replace('E5', 'Source 5') }}
+        </p>
 
-            <svg
-                class="w-4 h-4 mr-1"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M10 19l-7-7m0 0l7-7m-7 7h18"
-                ></path>
-            </svg>
-
-            Check Another Claim
-
-        </a>
+        <p class="text-xs text-slate-500 mt-4">
+            FAICT is an AI-assisted research tool.
+            Check original sources before making important decisions.
+        </p>
 
     </div>
+
+</div>
+
+{% include "_analysis_panel.html" %}
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+
+    <h3 class="text-lg font-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
+        Sources Used in This Assessment
+    </h3>
+
+    {% if sources %}
+
+    <ol class="space-y-4">
+
+        {% for source in sources %}
+
+        <li class="flex items-start gap-3">
+
+            <span
+                class="bg-slate-100 text-slate-700 border border-slate-200 rounded-md text-sm font-bold px-2 py-1"
+                aria-label="Source {{ loop.index }}"
+            >
+                {{ loop.index }}
+            </span>
+
+            <div>
+
+                <a
+                    href="{{ source.url }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-blue-600 font-semibold hover:underline"
+                >
+                    {{ source.title }}
+                </a>
+
+                {% if source.publisher %}
+
+                <p class="text-sm text-slate-500 mt-1">
+                    {{ source.publisher }}
+                </p>
+
+                {% endif %}
+
+                {% if source.snippet %}
+
+                <p class="text-sm text-slate-600 mt-1">
+                    {{ source.snippet }}
+                </p>
+
+                {% endif %}
+
+            </div>
+
+        </li>
+
+        {% endfor %}
+
+    </ol>
+
+    {% else %}
+
+    <p class="text-sm text-slate-500">
+        No relevant sources were retained for this claim.
+    </p>
+
+    {% endif %}
+
+</div>
+
+{% include "_action_plan_panel.html" %}
+
+<div class="text-center pt-4">
+
+    <a
+        href="{{ url_for('main.home') }}"
+        class="text-blue-600 font-semibold hover:underline"
+    >
+        ← Check Another Claim
+    </a>
 
 </div>
 
