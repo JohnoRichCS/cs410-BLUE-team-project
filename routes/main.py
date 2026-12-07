@@ -1,8 +1,11 @@
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, abort, render_template, request, jsonify
 
 from models import db
 from models.submission import Submission
 from models.evidence import Evidence
+from models.action_plan import ActionPlanItem
+from models.feedback import VerificationFeedback
+from services.action_plan_service import build_action_plan
 from services.ai_service import analyze_claim
 from services.evidence_service import (
     find_evidence,
@@ -142,6 +145,21 @@ def analyze():
             )
         )
 
+
+    for step_key, description in build_action_plan(
+        classification,
+        sources
+    ):
+        db.session.add(
+            ActionPlanItem(
+                submission_id=submission.id,
+                step_key=step_key,
+                description=description,
+                completed=False
+            )
+        )
+
+
     db.session.commit()
 
     return render_template(
@@ -149,7 +167,8 @@ def analyze():
         claim=claim,
         result=result,
         sources=sources,
-        classification=classification
+        classification=classification,
+        submission=submission
     )
 
 
@@ -215,3 +234,110 @@ def api_documentation():
 @main.route("/account")
 def account():
     return render_template("account.html")
+
+
+@main.route(
+    "/api/submissions/<int:submission_id>/action-plan",
+    methods=["GET", "POST"]
+)
+def action_plan_api(submission_id):
+    submission = db.session.get(Submission, submission_id)
+
+    if submission is None:
+        abort(404)
+
+    items = submission.action_plan_items
+
+    if request.method == "POST":
+        body = request.get_json(silent=True)
+
+        if (
+            not isinstance(body, dict)
+            or not isinstance(body.get("completed_keys"), list)
+        ):
+            return jsonify(
+                error="Expected completed_keys list."
+            ), 400
+
+        selected = body["completed_keys"]
+
+        if not all(isinstance(key, str) for key in selected):
+            return jsonify(
+                error="All step identifiers must be strings."
+            ), 400
+
+        selected = set(selected)
+        allowed = {item.step_key for item in items}
+
+        if not selected.issubset(allowed):
+            return jsonify(
+                error="Unknown checklist item."
+            ), 400
+
+        for item in items:
+            item.completed = item.step_key in selected
+
+        db.session.commit()
+
+    response = jsonify(
+        submission_id=submission.id,
+        steps=[
+            {
+                "key": item.step_key,
+                "description": item.description,
+                "completed": item.completed
+            }
+            for item in items
+        ]
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@main.route(
+    "/api/submissions/<int:submission_id>/feedback",
+    methods=["GET", "POST"]
+)
+def feedback_api(submission_id):
+    submission = db.session.get(Submission, submission_id)
+
+    if submission is None:
+        abort(404)
+
+    feedback = submission.verification_feedback
+
+    if request.method == "POST":
+        body = request.get_json(silent=True)
+
+        if (
+            not isinstance(body, dict)
+            or body.get("response") not in ("yes", "no")
+        ):
+            return jsonify(
+                error="Feedback must be yes or no."
+            ), 400
+
+        if feedback is None:
+            feedback = VerificationFeedback(
+                submission_id=submission.id,
+                response=body["response"]
+            )
+
+            db.session.add(feedback)
+        else:
+            feedback.response = body["response"]
+
+        db.session.commit()
+
+    response = jsonify(
+        submission_id=submission.id,
+        response=(
+            feedback.response
+            if feedback is not None
+            else None
+        )
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+    return response
